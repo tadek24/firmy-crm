@@ -6,7 +6,8 @@ import { RegistryError } from './registries';
 
 // Only the free Gemini API tier is supported. The paid OpenAI provider was removed on purpose:
 // the CRM never calls a paid AI API and never falls back to one.
-export const GEMINI_MODEL = 'gemini-3.8-flash';
+// Override with GEMINI_MODEL in Vercel if Google renames the free-tier model.
+export const GEMINI_MODEL = (process.env.GEMINI_MODEL || 'gemini-3.8-flash').trim();
 export function aiProvider(): 'gemini' { return 'gemini'; }
 export function aiConfigured() {
   return process.env.CRM_AI_ENABLED !== 'false' && Boolean(process.env.GEMINI_API_KEY?.trim()) && process.env.CRM_GEMINI_FREE_TIER_CONFIRMED === 'true';
@@ -139,19 +140,44 @@ export function readGeminiReport(data: GeminiResponse, requestedWebsite: string)
   result.limitations=[...result.limitations.slice(0,3),'Agent nie korzysta z wyszukiwarki. Obecność firmy na marketplace i w social media wymaga osobnego sprawdzenia.',sources.size ? 'Analiza treści podanej strony nie jest pomiarem SEO, szybkości ani wyglądu na telefonie.' : 'Nie pobrano treści strony firmy. Ocena opiera się na danych rejestrowych i jest hipotezą.'];
   return result;
 }
+// Gemini request variants, tried in order. A 400 means the model rejected a field,
+// so we fall back to a simpler request instead of failing the analysis.
+export function geminiBodies(profile: ReturnType<typeof publicProfile>) {
+  const base={systemInstruction:{parts:[{text:instructions}]},contents:[{role:'user',parts:[{text:JSON.stringify(profile)}]}],...(profile.website ? {tools:[{url_context:{}}]} : {})};
+  const schemaHint=`\n\nOdpowiedz WYŁĄCZNIE jednym obiektem JSON zgodnym z tym schematem (bez komentarzy i bez bloku kodu):\n${JSON.stringify(schema)}`;
+  const withHint={...base,systemInstruction:{parts:[{text:instructions+schemaHint}]}};
+  return [
+    {...base,generationConfig:{responseMimeType:'application/json',responseJsonSchema:schema,maxOutputTokens:8000}},
+    {...withHint,generationConfig:{responseMimeType:'application/json',maxOutputTokens:8000}},
+    {...withHint,generationConfig:{maxOutputTokens:8000}},
+  ];
+}
 async function performGeminiAnalysis(company: Company) {
   const profile=publicProfile(company);
-  const response=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`,{method:'POST',headers:{'x-goog-api-key':process.env.GEMINI_API_KEY!.trim(),'Content-Type':'application/json'},body:JSON.stringify({store:false,systemInstruction:{parts:[{text:instructions}]},contents:[{role:'user',parts:[{text:JSON.stringify(profile)}]}],...(profile.website ? {tools:[{url_context:{}}]} : {}),generationConfig:{responseFormat:{text:{mimeType:'application/json',schema}},maxOutputTokens:8000,thinkingConfig:{thinkingLevel:'LOW'}}}),signal:AbortSignal.timeout(120000),redirect:'error',cache:'no-store'});
-  if(!response.ok) {
+  let lastStatus=0; let lastMessage='';
+  for(const body of geminiBodies(profile)) {
+    const response=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(GEMINI_MODEL)}:generateContent`,{method:'POST',headers:{'x-goog-api-key':process.env.GEMINI_API_KEY!.trim(),'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(120000),redirect:'error',cache:'no-store'});
+    if(response.ok) return readGeminiReport(await response.json(),profile.website);
     const error=await response.json().catch(()=>({}));
-    const fields=Object.entries({responseFormat:/response_?format/i,mimeType:/mime_?type/i,store:/\bstore\b/,schema:/schema/i,thinkingConfig:/thinking_?config/i,url_context:/url_?context/i}).filter(([,pattern])=>pattern.test(String(error?.error?.message || ''))).map(([field])=>field).join(', ');
-    throw new Error([401,403].includes(response.status) ? 'Gemini odrzuciło klucz API lub uprawnienia projektu. Sprawdź GEMINI_API_KEY w Vercel i projekt w AI Studio.' : response.status===429 ? 'Wyczerpano darmowy limit Gemini (minutowy lub dzienny). Spróbuj później — CRM nie przełącza się na płatne API.' : `Gemini nie wykonało analizy (HTTP ${response.status}${fields ? `, pola: ${fields}` : ''}). Sprawdź dostęp do modelu w Google AI Studio.`);
+    lastStatus=response.status; lastMessage=String(error?.error?.message || '');
+    if(response.status!==400) break;
   }
-  return readGeminiReport(await response.json(),profile.website);
+  if([401,403].includes(lastStatus)) throw new Error('Gemini odrzuciło klucz API lub uprawnienia projektu. Sprawdź GEMINI_API_KEY w Vercel i projekt w AI Studio.');
+  if(lastStatus===429) throw new Error('Wyczerpano darmowy limit Gemini (minutowy lub dzienny). Spróbuj później — CRM nie przełącza się na płatne API.');
+  if(lastStatus===404) throw new Error(`Model ${GEMINI_MODEL} nie jest dostępny dla tego klucza. Ustaw w Vercel zmienną GEMINI_MODEL na model z listy w Ustawieniach agenta AI.`);
+  const hint=lastMessage.replace(/\s+/g,' ').slice(0,160).replace(/AIza[\w-]+/g,'');
+  throw new Error(`Gemini nie wykonało analizy (HTTP ${lastStatus}${hint ? `: ${hint}` : ''}). Sprawdź model w Ustawieniach agenta AI.`);
+}
+// Models without strict JSON mode may wrap the object in a code block or prose.
+export function extractJson(text: string) {
+  const trimmed=text.trim().replace(/^```(?:json)?\s*/i,'').replace(/```$/,'').trim();
+  const start=trimmed.indexOf('{'); const end=trimmed.lastIndexOf('}');
+  if(start<0 || end<start) throw new Error('Nieprawidłowy raport AI. Nie zapisano analizy.');
+  return trimmed.slice(start,end+1);
 }
 const LEVELS=['wysoki','średni','niski','brak danych'];
 function validateReport(text: string, sources: Map<string,Source>, inputTokens: number, outputTokens: number): AiReport {
-  const raw = JSON.parse(text) as Omit<AiReport,'sources'|'checkedAt'|'model'|'inputTokens'|'outputTokens'|'searchCalls'> & {verification?:{checks?:VerificationCheck[]}};
+  const raw = JSON.parse(extractJson(text)) as Omit<AiReport,'sources'|'checkedAt'|'model'|'inputTokens'|'outputTokens'|'searchCalls'> & {verification?:{checks?:VerificationCheck[]}};
   const validString = (value: unknown) => typeof value==='string' && value.length<=10000;
   const validStrings = (values: unknown,limit:number) => Array.isArray(values) && values.length<=limit && values.every(validString);
   if(!validString(raw.summary) || !raw.website || !validString(raw.website.url) || !validString(raw.website.evidence) || !['potwierdzona','niepotwierdzona','nieznaleziona'].includes(raw.website.identity) || !Array.isArray(raw.website.findings) || raw.website.findings.length>5 || !raw.website.findings.every(v=>validString(v.statement) && validString(v.sourceUrl)) || !Array.isArray(raw.website.improvements) || raw.website.improvements.length>5 || !raw.website.improvements.every(v=>validString(v.action) && validString(v.benefit) && validString(v.sourceUrl) && ['fakt','hipoteza'].includes(v.basis)) || !Array.isArray(raw.marketplaces) || raw.marketplaces.length>6 || !raw.marketplaces.every(v=>validString(v.channel) && validString(v.country) && validString(v.reason) && validString(v.offer) && validString(v.sourceUrl) && LEVELS.includes(v.potential) && validStrings(v.requirements,8)) || !validStrings(raw.questions,5) || !validStrings(raw.limitations,5)) throw new Error('Nieprawidłowy raport AI. Nie zapisano analizy.');
