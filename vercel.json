@@ -4,5 +4,8 @@
     "app/**/route.ts": {
       "maxDuration": 300
     }
-  }
+  },
+  "crons": [
+    { "path": "/api/health", "schedule": "17 6 * * *" }
+  ]
 }
