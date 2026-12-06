@@ -31,8 +31,9 @@ export function CompanyDetail({ company, person, people, admin, busy, launchToke
     setTag(''); setEditingTag(null);
   }
   return <aside className="detail-pane">
-    <div className="detail-heading"><span className="eyebrow">{company.source} / SZCZEGÓŁY</span><button aria-label="Zamknij szczegóły" onClick={onClose}><X size={18}/></button></div>
+    <div className="detail-heading"><span className="eyebrow">{company.source} · SZCZEGÓŁY</span><button aria-label="Zamknij szczegóły" onClick={onClose}><X size={18}/></button></div>
     <h2>{company.name}</h2>
+    <p className="detail-meta"><span className="status-label" data-status={company.status}>{company.status}</span>{company.city && <span>{company.city}</span>}{company.pkdMain && <span className="mono">PKD {company.pkdMain}</span>}</p>
     <div className="assignment-banner"><strong>{company.assignee ? `Kontakt prowadzi: ${company.assignee}` : 'Kontakt nieprzypisany'}</strong><p>Przed telefonem przypisz firmę do siebie i zapisz. Przekazanie kontaktu uzgodnij z osobą, która go prowadzi.</p></div>
     <form onSubmit={save} className="crm-form">
       <h3>Praca z firmą</h3>
