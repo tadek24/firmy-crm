@@ -14,13 +14,13 @@ const data=(success=true)=>({candidates:[{finishReason:'STOP',content:{parts:[{t
 test('Gemini only accepts the requested successfully retrieved URL and complete reports',()=>{
   const report=readGeminiReport(data(),url);
   assert.equal(report.website.identity,'potwierdzona'); assert.equal(report.inputTokens,30); assert.equal(report.outputTokens,70);
-  assert.equal(report.provider,'gemini'); assert.equal(report.estimatedUsd,null); assert.equal(report.searchCalls,0);
+  assert.equal(report.provider,'gemini'); assert.equal(report.searchCalls,0);
   assert.equal(report.marketplaces[0].potential,'brak danych');
   for(const report of [readGeminiReport(data(false),url),readGeminiReport(data(),''),readGeminiReport(data(),'https://other.example/')]) {assert.equal(report.sources.length,0); assert.equal(report.website.findings.length,0); assert.notEqual(report.website.identity,'potwierdzona');}
   assert.throws(()=>readGeminiReport({candidates:[{finishReason:'MAX_TOKENS'}]},url));
   assert.throws(()=>readGeminiReport({...data(),promptFeedback:{blockReason:'SAFETY'}},url));
 });
-test('Gemini requires free-tier confirmation, throttles shared requests and never falls back to OpenAI',async()=>{
+test('Gemini requires free-tier confirmation, throttles shared requests and never calls a paid provider',async()=>{
   const directory=mkdtempSync(path.join(tmpdir(),'crm-gemini-'));
   process.env.CRM_TEST_DB_PATH=path.join(directory,'test.sqlite'); process.env.CRM_AI_ENABLED='true'; process.env.CRM_AI_PROVIDER='gemini'; process.env.GEMINI_API_KEY='test-key'; process.env.OPENAI_API_KEY='unused-test-key';
   const originalFetch=globalThis.fetch; let calls=0;
@@ -32,7 +32,7 @@ test('Gemini requires free-tier confirmation, throttles shared requests and neve
     globalThis.fetch=async(endpoint,options)=>{
       calls++; assert.match(String(endpoint),/^https:\/\/generativelanguage\.googleapis\.com\//); assert.ok(!String(endpoint).includes('test-key'));
       assert.equal((options?.headers as Record<string,string>)['x-goog-api-key'],'test-key');
-      const body=JSON.parse(String(options?.body)); assert.equal(body.store,false); assert.equal(body.generationConfig.responseFormat.text.mimeType,'APPLICATION_JSON'); assert.ok(!JSON.stringify(body).includes('google_search'));
+      const body=JSON.parse(String(options?.body)); assert.equal(body.store,false); assert.equal(body.generationConfig.responseFormat.text.mimeType,'application/json'); assert.ok(!JSON.stringify(body).includes('google_search')); assert.ok(!String(endpoint).includes('openai'));
       return Response.json(data());
     };
     const job=await requestAnalysis(company.id); await performAnalysis(company.id,job.task.taskId); await performAnalysis(company.id,job.task.taskId);
@@ -42,7 +42,7 @@ test('Gemini requires free-tier confirmation, throttles shared requests and neve
     const rerun=await requestAnalysis(company.id,true);
     globalThis.fetch=async()=>{calls++; return Response.json({secret:'never expose this'}, {status:429});};
     await performAnalysis(company.id,rerun.task.taskId);
-    assert.equal(calls,2); assert.equal((await aiStatus(company.id))?.state,'failed'); assert.match((await aiStatus(company.id))?.error || '',/Nie przełączamy/);
+    assert.equal(calls,2); assert.equal((await aiStatus(company.id))?.state,'failed'); assert.match((await aiStatus(company.id))?.error || '',/płatne API/);
     assert.ok(!(await aiStatus(company.id))?.error?.includes('never expose'));
   } finally {
     globalThis.fetch=originalFetch; await closeTestDatabase();

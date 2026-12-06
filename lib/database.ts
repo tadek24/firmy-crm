@@ -54,8 +54,17 @@ async function connect<T>(run: () => Promise<T>, lock: boolean): Promise<T> {
     const code = (error as {code?:string}).code;
     if (!code || (process.env.CRM_TEST_DB_PATH && !process.env.VERCEL)) throw error;
     console.error('Supabase database operation failed', {code});
-    throw new DatabaseError(code === '28P01' ? 'Supabase odrzuciło dane dostępu. Sprawdź połączenie bazy w Vercel.' : 'Nie można wykonać operacji w Supabase. Spróbuj ponownie lub sprawdź stan projektu bazy.');
+    throw new DatabaseError(databaseMessage(code, String((error as {message?:string}).message || '')));
   }
+}
+// Maps driver errors to actionable Polish messages without exposing hosts or credentials.
+export function databaseMessage(code: string, message = '') {
+  if (code === '28P01') return 'Supabase odrzuciło hasło bazy. Sprawdź SUPABASE_DATABASE_URL / SUPABASE_DATABASE_PASSWORD w Vercel.';
+  if (['ENOTFOUND','EAI_AGAIN','ECONNREFUSED','ECONNRESET','ETIMEDOUT','CONNECT_TIMEOUT','CONNECTION_CLOSED','CONNECTION_ENDED'].includes(code) || /tenant or user not found|project.*paused|not found/i.test(message))
+    return 'Baza Supabase nie odpowiada. Darmowy projekt Supabase jest automatycznie wstrzymywany po 7 dniach bez aktywności — otwórz panel Supabase i kliknij „Restore project”, a potem odśwież CRM.';
+  if (code === '57014') return 'Zapytanie do bazy trwało zbyt długo. Spróbuj ponownie.';
+  if (code === '53300') return 'Wyczerpano limit połączeń do bazy Supabase. Odczekaj chwilę i spróbuj ponownie.';
+  return 'Nie można wykonać operacji w Supabase. Spróbuj ponownie lub sprawdź stan projektu bazy.';
 }
 export async function batch(statements: Statement[]) {
   const run = async () => { const execute=scope.getStore()!; const results:Result[]=[]; for (const statement of statements) results.push(await execute(statement)); return results; };
