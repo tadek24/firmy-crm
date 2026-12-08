@@ -60,7 +60,7 @@ function unpack(row: Row): Company {
 }
 export async function listCompanies() { await setup(); return ((await query('SELECT * FROM companies ORDER BY rowid DESC')).rows as Row[]).map(unpack); }
 export async function getCompany(id: string) { await setup(); const row = (await query('SELECT * FROM companies WHERE id=?',[id])).rows[0] as Row | undefined; return row ? unpack(row) : null; }
-export async function companyPage(search = '', status = 'Wszystkie', category = 'Wszystkie', page = 0, contact = 'all', scope = 'all', owner = '', tag = '', sort = 'fit', year = '') {
+export async function companyPage(search = '', status = 'Wszystkie', category = 'Wszystkie', page = 0, contact = 'all', scope = 'all', owner = '', tag = '', sort = 'fit', year = '', web = '') {
   await setup(); const clauses: string[] = [], parameters: string[] = [];
   if (search.trim()) {
     clauses.push("(coalesce((registry::jsonb #>> '{search}'),lower(registry)) || coalesce((crm::jsonb #>> '{searchTags}'),lower((crm::jsonb #>> '{tags}')))) LIKE ? ESCAPE '\\'");
@@ -73,6 +73,8 @@ export async function companyPage(search = '', status = 'Wszystkie', category = 
   if (tag) { clauses.push("EXISTS(SELECT 1 FROM jsonb_array_elements_text(coalesce(companies.crm::jsonb->'tags','[]'::jsonb)) AS tags(value) WHERE value=?)"); parameters.push(tag); }
   const contactFilter = parseContactFilter(contact);
   if (['email', 'phone', 'website'].includes(contactFilter)) clauses.push(`${contactPresent(contactFilter as 'email' | 'phone' | 'website')}=1`);
+  if (web === 'yes') clauses.push(`${contactPresent('website')}=1`);
+  if (web === 'no') clauses.push(`${contactPresent('website')}=0`);
   if (contactFilter === 'nowebsite') clauses.push(`${contactPresent('website')}=0`);
   if (contactFilter === 'direct') clauses.push(`(${contactPresent('email')}=1 OR ${contactPresent('phone')}=1)`);
   if (contactFilter === 'any') clauses.push(`(${contactPresent('email')}=1 OR ${contactPresent('phone')}=1 OR ${contactPresent('website')}=1)`);
