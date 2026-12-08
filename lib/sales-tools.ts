@@ -21,7 +21,7 @@ export function setupSalesTools() {
 
 export type VatResult = { state: 'czynny' | 'zwolniony' | 'niezarejestrowany' | 'brak w wykazie' | 'błąd'; name?: string; address?: string; accounts?: number; registeredAt?: string; note?: string };
 export type WebsiteResult = { state: 'działa' | 'błąd' | 'brak strony'; url?: string; status?: number; https?: boolean; responseMs?: number; mobile?: boolean; title?: string; mentionsNip?: boolean; note?: string };
-export type QuickChecks = { vat: VatResult; website: WebsiteResult; checkedAt: string };
+export type QuickChecks = { vat?: VatResult; website: WebsiteResult; checkedAt: string };
 const VAT_DAILY_LIMIT = 90; // Ministry of Finance allows 100 "search" requests per day.
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -64,14 +64,15 @@ export async function websiteCheck(website: string | undefined, nip: string, fet
   } catch { return { state: 'błąd', url, note: 'Strona nie odpowiada (wyłączona, wygasła domena lub zły adres).' }; }
 }
 
-export async function runQuickChecks(companyId: string): Promise<QuickChecks> {
+// websiteOnly: free automatic check when a company card is opened (does not use the VAT white list limit).
+export async function runQuickChecks(companyId: string, websiteOnly = false): Promise<QuickChecks> {
   await setupSalesTools();
   const company = await getCompany(companyId);
   if (!company) throw new RegistryError('Firma nie istnieje.', 404);
   const previous = await quickChecks(companyId);
   if (previous && Date.now() - Date.parse(previous.checkedAt) < 60000) throw new RegistryError('Sprawdzenie wykonano przed chwilą. Odczekaj minutę.', 429);
-  const [vat, website] = await Promise.all([vatLookup(company.nip), websiteCheck(company.website, company.nip)]);
-  const result = { vat, website, checkedAt: new Date().toISOString() };
+  const [vat, website] = await Promise.all([websiteOnly ? Promise.resolve(previous?.vat) : vatLookup(company.nip), websiteCheck(company.website, company.nip)]);
+  const result: QuickChecks = { vat, website, checkedAt: new Date().toISOString() };
   await query('INSERT INTO company_checks VALUES (?,?,?) ON CONFLICT(companyId) DO UPDATE SET data=excluded.data,checkedAt=excluded.checkedAt', [companyId, JSON.stringify(result), result.checkedAt]);
   return result;
 }
