@@ -17,8 +17,13 @@ export function QuickChecks({ companyId }: { companyId: string }) {
   const [checks, setChecks] = useState<Checks | null>(null);
   const [busy, setBusy] = useState(false); const [error, setError] = useState('');
   const base = `/api/companies/${encodeURIComponent(companyId)}/checks`;
-  useEffect(() => { let off = false; call<{ checks: Checks | null }>(base).then(d => { if (!off) setChecks(d.checks); }).catch(e => { if (!off) setError(e.message); }); return () => { off = true; }; }, [base]);
-  async function run() { setBusy(true); setError(''); try { setChecks((await call<{ checks: Checks }>(base, { method: 'POST', body: '{}' })).checks); } catch (e) { setError((e as Error).message); } finally { setBusy(false); } }
+  useEffect(() => {
+    let off = false;
+    const load = () => call<{ checks: Checks | null }>(base).then(d => { if (!off) setChecks(d.checks); }).catch(e => { if (!off) setError(e.message); });
+    void load(); window.addEventListener('crm:checks', load);
+    return () => { off = true; window.removeEventListener('crm:checks', load); };
+  }, [base]);
+  async function run() { setBusy(true); setError(''); try { setChecks((await call<{ checks: Checks }>(base, { method: 'POST', body: '{}' })).checks); window.dispatchEvent(new Event('crm:checks')); } catch (e) { setError((e as Error).message); } finally { setBusy(false); } }
   const v = checks?.vat, w = checks?.website;
   return <section className="sales-card">
     <div className="sales-card-head"><BadgeCheck size={17}/><div><span className="eyebrow">SZYBKA WERYFIKACJA · BEZPŁATNA</span><h3>Biała lista VAT i strona WWW</h3></div></div>
