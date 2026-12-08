@@ -29,6 +29,7 @@ async function initialize() {
     "CREATE INDEX IF NOT EXISTS company_started_at ON companies((registry::jsonb #>> '{startedAt}'))",
     ...(['email', 'phone', 'website'] as const).map(field => `CREATE INDEX IF NOT EXISTS company_contact_${field} ON companies(${contactPresent(field)})`),
     'CREATE TABLE IF NOT EXISTS metrics (id INTEGER PRIMARY KEY, total INTEGER NOT NULL, toContact INTEGER NOT NULL, active INTEGER NOT NULL, website INTEGER NOT NULL, email INTEGER NOT NULL, phone INTEGER NOT NULL)',
+    'CREATE TABLE IF NOT EXISTS company_checks (companyId TEXT PRIMARY KEY, data TEXT NOT NULL, checkedAt TEXT NOT NULL)',
     'CREATE TABLE IF NOT EXISTS bulk_jobs (id TEXT PRIMARY KEY, state TEXT NOT NULL, data TEXT NOT NULL,rowid BIGSERIAL)',
     'CREATE TABLE IF NOT EXISTS worker_lease (id INTEGER PRIMARY KEY CHECK(id=1), owner TEXT NOT NULL, expiresAt BIGINT NOT NULL)',
     'CREATE TABLE IF NOT EXISTS bulk_seen (jobId TEXT NOT NULL, registryId TEXT NOT NULL, PRIMARY KEY(jobId,registryId))',
@@ -72,6 +73,7 @@ export async function companyPage(search = '', status = 'Wszystkie', category = 
   if (tag) { clauses.push("EXISTS(SELECT 1 FROM jsonb_array_elements_text(coalesce(companies.crm::jsonb->'tags','[]'::jsonb)) AS tags(value) WHERE value=?)"); parameters.push(tag); }
   const contactFilter = parseContactFilter(contact);
   if (['email', 'phone', 'website'].includes(contactFilter)) clauses.push(`${contactPresent(contactFilter as 'email' | 'phone' | 'website')}=1`);
+  if (contactFilter === 'nowebsite') clauses.push(`${contactPresent('website')}=0`);
   if (contactFilter === 'direct') clauses.push(`(${contactPresent('email')}=1 OR ${contactPresent('phone')}=1)`);
   if (contactFilter === 'any') clauses.push(`(${contactPresent('email')}=1 OR ${contactPresent('phone')}=1 OR ${contactPresent('website')}=1)`);
   if (contactFilter === 'none') clauses.push(`(${contactPresent('email')}=0 AND ${contactPresent('phone')}=0 AND ${contactPresent('website')}=0)`);
@@ -96,7 +98,7 @@ export async function companyPage(search = '', status = 'Wszystkie', category = 
     : sort === 'startedDesc'
       ? "CASE WHEN (registry::jsonb #>> '{startedAt}') IS NULL OR (registry::jsonb #>> '{startedAt}')='' THEN 1 ELSE 0 END,(registry::jsonb #>> '{startedAt}') DESC,rowid DESC"
       : scope === 'prospects' ? "coalesce((registry::jsonb #>> '{analysis,fitScore}')::int,0) DESC,rowid DESC" : 'rowid DESC';
-  const companies = ((await query(`SELECT *, (SELECT state FROM ai_jobs WHERE companyId=companies.id) AS aiState FROM companies${where} ORDER BY ${order} LIMIT 100 OFFSET ?`, [...parameters, currentPage * 100])).rows as (Row & {aiState: Company['aiState']})[]).map(row => ({...unpack(row),aiState:row.aiState || undefined}));
+  const companies = ((await query(`SELECT *, (SELECT state FROM ai_jobs WHERE companyId=companies.id) AS aiState, (SELECT (data::jsonb #>> '{website,state}') FROM company_checks WHERE companyId=companies.id) AS webState FROM companies${where} ORDER BY ${order} LIMIT 100 OFFSET ?`, [...parameters, currentPage * 100])).rows as (Row & {aiState: Company['aiState']; webState?: Company['webState'] | null})[]).map(row => ({...unpack(row),aiState:row.aiState || undefined,webState:row.webState || undefined}));
   const labels = await batch([
     { sql: "SELECT DISTINCT (crm::jsonb #>> '{assignee}') AS name FROM companies WHERE trim(coalesce((crm::jsonb #>> '{assignee}'),''))!='' ORDER BY name" },
     { sql: "SELECT DISTINCT value AS name FROM companies,jsonb_array_elements_text(coalesce(companies.crm::jsonb->'tags','[]'::jsonb)) AS tags(value) ORDER BY name" },
