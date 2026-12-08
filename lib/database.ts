@@ -9,7 +9,7 @@ export type Result = { rows: Row[]; changes: number };
 export class DatabaseError extends Error {}
 type Execute = (statement: Statement) => Promise<Result>;
 const scope = new AsyncLocalStorage<Execute>();
-const names = ['registryId','createdAt','expiresAt','jobId','companyId','taskId','passwordHash','personId','personActive','toContact','aiState'];
+const names = ['registryId','createdAt','expiresAt','jobId','companyId','taskId','passwordHash','personId','personActive','toContact','aiState','webState','dueAt','updatedAt','checkedAt'];
 const columnNames = new Map(names.map(name => [name.toLowerCase(),name]));
 export function bindParameters(sql: string) {
   let index = 0;
