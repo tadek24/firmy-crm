@@ -91,6 +91,14 @@ export async function aiUsage() {
   return Number((await query('SELECT count(*) AS n FROM ai_requests WHERE createdAt>=?', [new Date().toISOString().slice(0,10)])).rows[0].n);
 }
 async function saveTask(task: AiTask) { await query('UPDATE ai_jobs SET state=?,data=? WHERE companyId=? AND taskId=?',[task.state,JSON.stringify(task),task.companyId,task.taskId]); }
+// One shared daily limit and request spacing for every AI feature (analysis and site reports).
+export async function checkAiQuota() {
+  const today = new Date().toISOString().slice(0,10);
+  const count = Number((await query('SELECT count(*) AS n FROM ai_requests WHERE createdAt>=?',[today])).rows[0].n);
+  if (count>=aiDailyLimit()) throw new RegistryError(`Osiągnięto wspólny limit ${aiDailyLimit()} uruchomień AI na dobę UTC. Nie uruchomiono kolejnej analizy.`,429);
+  const latest = (await query('SELECT max(createdAt) AS last FROM ai_requests')).rows[0].last;
+  if (latest && Date.now() - Date.parse(String(latest)) < 12000) throw new RegistryError('Odczekaj co najmniej 12 sekund między uruchomieniami Gemini. Nie rozpoczęto kolejnego żądania.', 429);
+}
 export async function requestAnalysis(companyId: string, force = false) {
   if (!aiConfigured()) throw new RegistryError('Agent AI (Gemini, darmowy plan) wymaga w Vercel: GEMINI_API_KEY z projektu Google AI Studio bez włączonych rozliczeń oraz CRM_GEMINI_FREE_TIER_CONFIRMED=true. Klucza nie wpisuj w czacie.',503);
   const company = await getCompany(companyId); if (!company) throw new RegistryError('Firma nie istnieje.',404);
@@ -102,11 +110,7 @@ export async function requestAnalysis(companyId: string, force = false) {
       return {task:old,created:false};
     }
     if (old?.state === 'completed' && !force) return {task:old,created:false};
-    const today = new Date().toISOString().slice(0,10);
-    const count = Number((await query('SELECT count(*) AS n FROM ai_requests WHERE createdAt>=?',[today])).rows[0].n);
-    if (count>=aiDailyLimit()) throw new RegistryError(`Osiągnięto wspólny limit ${aiDailyLimit()} uruchomień AI na dobę UTC. Nie uruchomiono kolejnej analizy.`,429);
-    const latest = (await query('SELECT max(createdAt) AS last FROM ai_requests')).rows[0].last;
-    if (latest && Date.now() - Date.parse(String(latest)) < 12000) throw new RegistryError('Odczekaj co najmniej 12 sekund między uruchomieniami Gemini. Nie rozpoczęto kolejnego żądania.', 429);
+    await checkAiQuota();
     const task: AiTask = {companyId,taskId:randomUUID(),provider:'gemini',state:'queued',startedAt:new Date().toISOString(),updatedAt:new Date().toISOString(),fingerprint:createHash('sha256').update(JSON.stringify(publicProfile(company))).digest('hex')};
     await query('INSERT INTO ai_requests VALUES (?,?)',[task.taskId,task.startedAt]);
     await query('INSERT INTO ai_jobs VALUES (?,?,?,?) ON CONFLICT(companyId) DO UPDATE SET taskId=excluded.taskId,state=excluded.state,data=excluded.data',[companyId,task.taskId,task.state,JSON.stringify(task)]);
@@ -119,7 +123,7 @@ export async function analysisDispatchFailed(companyId: string,taskId: string) {
 }
 type Source = {title:string;url:string};
 type GeminiUrl = {retrievedUrl?:string;urlRetrievalStatus?:string;retrieved_url?:string;url_retrieval_status?:string};
-type GeminiResponse = {
+export type GeminiResponse = {
   promptFeedback?: {blockReason?:string};
   candidates?: {finishReason?:string;content?:{parts?:{text?:string;thought?:boolean}[]};urlContextMetadata?:{urlMetadata?:GeminiUrl[]};url_context_metadata?:{url_metadata?:GeminiUrl[]}}[];
   usageMetadata?: {promptTokenCount?:number;candidatesTokenCount?:number;toolUsePromptTokenCount?:number;thoughtsTokenCount?:number};
@@ -160,16 +164,16 @@ export function geminiModels() {
   }
 const TRANSIENT=[500,502,503,504];
 const pause=(ms:number)=>new Promise(resolve=>setTimeout(resolve,ms));
-async function performGeminiAnalysis(company: Company) {
-  const profile=publicProfile(company);
+// Shared Gemini caller: tries each request variant per free model, retries overload once, then moves on.
+export async function geminiGenerate<T>(bodies: object[], read: (data: GeminiResponse) => T): Promise<{result:T;model:string}> {
   const delay=Math.max(0,Math.min(30000,Number(process.env.GEMINI_RETRY_DELAY_MS ?? 4000) || 0));
   const statuses: number[]=[]; let lastStatus=0; let lastMessage='';
   for(const model of geminiModels()) {
     let retried=false;
-    for(let i=0;i<geminiBodies(profile).length;i++) {
-      const body=geminiBodies(profile)[i];
+    for(let i=0;i<bodies.length;i++) {
+      const body=bodies[i];
       const response=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,{method:'POST',headers:{'x-goog-api-key':process.env.GEMINI_API_KEY!.trim(),'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(120000),redirect:'error',cache:'no-store'});
-      if(response.ok) return {...readGeminiReport(await response.json(),profile.website),model};
+      if(response.ok) return {result:read(await response.json()),model};
       const error=await response.json().catch(()=>({}));
       lastStatus=response.status; lastMessage=String(error?.error?.message || ''); statuses.push(response.status);
       if([401,403].includes(response.status)) throw new Error('Gemini odrzuciło klucz API lub uprawnienia projektu. Sprawdź GEMINI_API_KEY w Vercel i projekt w AI Studio.');
@@ -183,6 +187,11 @@ async function performGeminiAnalysis(company: Company) {
   if(lastStatus===404) throw new Error(`Model ${GEMINI_MODEL} nie jest dostępny dla tego klucza. Ustaw w Vercel zmienną GEMINI_MODEL na model z listy w Ustawieniach agenta AI.`);
   const hint=lastMessage.replace(/\s+/g,' ').slice(0,160).replace(/AIza[\w-]+/g,'');
   throw new Error(`Gemini nie wykonało analizy (HTTP ${lastStatus}${hint ? `: ${hint}` : ''}). Sprawdź model w Ustawieniach agenta AI.`);
+}
+async function performGeminiAnalysis(company: Company) {
+  const profile=publicProfile(company);
+  const {result,model}=await geminiGenerate(geminiBodies(profile),data=>readGeminiReport(data,profile.website));
+  return {...result,model};
 }
 // Models without strict JSON mode may wrap the object in a code block or prose.
 export function extractJson(text: string) {
