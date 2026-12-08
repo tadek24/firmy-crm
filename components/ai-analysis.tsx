@@ -60,10 +60,23 @@ export function AiAnalysis({ companyId, launchToken = 0 }: { companyId: string; 
           <p><strong>Następny krok: </strong>{report.potential.nextStep}</p></div>
       </div>}
       <p className="ai-summary">{report.summary}</p>
-      {report.verification && <>
-        <h4><ShieldCheck size={15}/> Weryfikacja danych — <span className={`pill ${report.verification.status === 'zgodne' ? 'ok' : report.verification.status === 'rozbieżności' ? 'warn' : 'none'}`}>{report.verification.status}</span></h4>
-        {report.verification.checks.length ? <ul className="check-list">{report.verification.checks.map((check,i) => <li key={i}><span className={`pill ${checkClass[check.result]}`}>{check.result}</span><div><strong>{check.item}</strong><p>{check.note}</p></div></li>)}</ul> : <p className="muted small">Brak danych do porównania — firma nie podała strony WWW lub nie udało się jej pobrać.</p>}
-      </>}
+      {report.verification && (() => {
+        const nothingChecked = report.verification.checks.every(check => check.result === 'nie sprawdzono');
+        const noSite = !report.website.url;
+        if (nothingChecked) return <>
+          <h4><ShieldCheck size={15}/> Weryfikacja danych — <span className="pill mid">{noSite ? 'brak strony WWW' : 'strona niedostępna'}</span></h4>
+          <div className="verify-empty">
+            <strong>{noSite ? 'Nie było z czym porównać danych' : 'Nie udało się odczytać strony firmy'}</strong>
+            <p>{noSite ? 'Agent porównuje dane z rejestru (nazwa, NIP, miasto, branża) z treścią strony internetowej firmy. Ta firma nie podała strony WWW, więc tego kroku nie dało się wykonać.' : 'Strona jest podana w rejestrze, ale nie odpowiedziała lub nie zawiera danych firmy, więc nie dało się porównać z nią danych z rejestru.'}</p>
+            <p>Dane z rejestru CEIDG/KRS są oficjalne — możesz z nich korzystać bez obaw.</p>
+            {noSite && <p className="verify-tip">To dobra okazja sprzedażowa: firma bez strony to klient na wizytówkę WWW.</p>}
+          </div>
+        </>;
+        return <>
+          <h4><ShieldCheck size={15}/> Weryfikacja danych — <span className={`pill ${report.verification.status === 'zgodne' ? 'ok' : report.verification.status === 'rozbieżności' ? 'warn' : 'none'}`}>{report.verification.status}</span></h4>
+          <ul className="check-list">{report.verification.checks.map((check,i) => <li key={i}><span className={`pill ${checkClass[check.result]}`}>{check.result}</span><div><strong>{check.item}</strong><p>{check.note}</p></div></li>)}</ul>
+        </>;
+      })()}
       <p className="muted small">Sprawdzono: {new Date(report.checkedAt).toLocaleString('pl-PL')} · {report.model}{report.provider === 'openai' ? ' · raport archiwalny (wcześniejszy dostawca)' : ''}</p>
       {report.offers && report.offers.length > 0 && <><h4>Priorytety oferty (raport archiwalny)</h4>{report.offers.map((offer,i) => <div className="ai-finding" key={i}><strong>{i+1}. {offer.service}</strong><span className="status-label">Priorytet: {offer.priority}</span><p>{offer.reason}</p><p><strong>Zapytaj: </strong>{offer.question}</p></div>)}</>}
       <h4>Strona internetowa — {report.website.identity}</h4><p>{report.website.evidence}</p>
