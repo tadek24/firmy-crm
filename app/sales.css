@@ -1,0 +1,35 @@
+/* Sales tools: agenda, funnel, quick checks and follow-up reminders. */
+.sales-board{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:14px;margin:14px 28px 0}
+.sales-panel,.sales-card{background:var(--paper);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:14px 16px}
+.sales-card{margin:14px 0;box-shadow:none}
+.sales-panel-head,.sales-card-head{display:flex;align-items:center;gap:10px;margin-bottom:8px;color:var(--accent)}
+.sales-panel-head h3,.sales-card-head h3{margin:0;color:var(--ink);font-size:15px}
+.sales-card-head .eyebrow{margin:0}
+.sales-toggle{margin-left:auto;display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--ink-2)}
+.sales-toggle input{padding:0}
+.sales-export{margin-left:auto;display:inline-flex;align-items:center;gap:5px;font-size:12.5px;font-weight:600}
+.agenda-group{margin-top:8px}
+.agenda-group h4{margin:0 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.agenda-group.overdue h4{color:var(--red)}
+.agenda-group.today h4{color:var(--accent)}
+.agenda-item{display:grid;grid-template-columns:1fr;gap:2px;width:100%;text-align:left;justify-content:stretch;margin-bottom:6px;padding:8px 10px;background:var(--soft);border-color:var(--line)}
+.agenda-item:hover{border-color:var(--accent)}
+.agenda-item span{color:var(--ink-2)}
+.agenda-item small{color:var(--muted)}
+.agenda-group.overdue .agenda-item{border-left:3px solid var(--red)}
+.agenda-group.today .agenda-item{border-left:3px solid var(--accent)}
+.funnel{display:grid;gap:6px;margin:4px 0 8px}
+.funnel-row{display:grid;grid-template-columns:130px 1fr 52px;align-items:center;gap:10px;padding:4px 6px;border:0;background:transparent;text-align:left;justify-content:stretch}
+.funnel-row:hover{background:var(--soft)}
+.funnel-row span:first-child{font-size:12.5px;color:var(--ink-2)}
+.funnel-row b{text-align:right}
+.funnel-bar{height:10px;background:#f1f5f9;border-radius:999px;overflow:hidden}
+.funnel-bar i{display:block;height:100%;background:var(--accent);border-radius:999px}
+.sales-hint{margin:6px 0 0;padding:6px 9px;border-radius:var(--radius-sm);background:var(--accent-50);color:var(--accent-600);font-size:12.5px}
+.sales-due{margin:0 0 10px;padding:8px 10px;border-radius:var(--radius-sm);background:var(--accent-50)}
+.sales-due.overdue{background:var(--red-50);color:var(--red)}
+.sales-quick{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.sales-quick button{padding:4px 10px;font-size:12px}
+.sales-quick button.active{border-color:var(--accent);color:var(--accent);background:var(--accent-50)}
+.sales-form{display:grid;grid-template-columns:150px 1fr;gap:8px;margin-bottom:10px}
+@media (max-width:900px){.sales-board{grid-template-columns:1fr;margin:14px 14px 0}.sales-form{grid-template-columns:1fr}.funnel-row{grid-template-columns:110px 1fr 44px}}
