@@ -84,3 +84,50 @@ a.web-badge:hover{transform:translateY(-1px);box-shadow:0 2px 6px rgba(15,23,42,
 .web-filter button.active{border-color:var(--accent);background:var(--accent-50);color:var(--accent-600)}
 .web-filter button.web-filter-yes.active{border-color:#bbf7d0;background:var(--green-50);color:var(--green)}
 .web-filter button.web-filter-no.active{border-color:#fde68a;background:var(--amber-50);color:var(--amber)}
+
+/* Website / traffic potential report generated on demand ("Generuj raport"). */
+.site-report{margin:0 0 14px;padding:14px 16px;border:1px solid var(--line);border-radius:var(--radius);background:var(--paper);display:grid;gap:10px}
+.site-report-head{display:flex;gap:10px;align-items:flex-start;color:var(--accent)}
+.site-report-head>div{display:grid;gap:2px;flex:1;color:var(--ink)}
+.site-report-head button{display:inline-flex;align-items:center;gap:5px;font-size:12.5px}
+.site-report>div>button{display:inline-flex;align-items:center;gap:6px}
+.report-body{display:grid;gap:10px}
+.report-body h4{margin:6px 0 0;font-size:13.5px}
+.report-body ul{margin:0;padding-left:18px;display:grid;gap:3px;font-size:13px}
+.report-head{display:flex;gap:14px;align-items:center}
+.report-head p{margin:4px 0 0;font-size:13.5px;line-height:1.55}
+.report-score{flex:none;width:74px;height:74px;border-radius:50%;display:grid;place-items:center;align-content:center;border:5px solid currentColor}
+.report-score strong{font-size:24px;line-height:1}
+.report-score span{font-size:11px;opacity:.7}
+.report-score.ok,.report-speed .ok{color:var(--green)}
+.report-score.mid,.report-speed .mid{color:var(--amber)}
+.report-score.bad,.report-speed .bad{color:var(--red)}
+.report-speed{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.report-speed>div{display:grid;justify-items:center;padding:8px 4px;border-radius:var(--radius-sm);background:#f8fafc}
+.report-speed strong{font-size:20px}
+.report-speed span{font-size:11.5px;color:var(--ink-2)}
+.report-speed small{grid-column:1/-1;color:var(--muted);font-size:11.5px}
+.report-facts{list-style:none;padding:0!important;display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 12px!important}
+.report-facts li{display:flex;align-items:center;gap:6px;font-size:12.5px}
+.report-facts li.ok svg{color:var(--green)}
+.report-facts li.bad{color:var(--ink-2)}
+.report-facts li.bad svg{color:var(--red)}
+.report-traffic{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.report-traffic>div{display:grid;padding:12px;border-radius:var(--radius-sm);background:linear-gradient(135deg,var(--accent-50),#fff);border:1px solid var(--line)}
+.report-traffic strong{font-size:22px;color:var(--accent-600)}
+.report-traffic span{font-size:12px;color:var(--ink-2)}
+.report-keywords{width:100%;border-collapse:collapse;font-size:12.5px}
+.report-keywords th,.report-keywords td{text-align:left;padding:5px 6px;border-bottom:1px solid var(--line)}
+.report-note{margin:0;font-size:11.5px;color:var(--muted)}
+.report-issue{display:flex;gap:8px;align-items:flex-start}
+.report-issue p{margin:2px 0 0;font-size:12.5px;color:var(--ink-2)}
+.report-pitch{margin:0;padding:10px 12px;border-radius:var(--radius-sm);background:var(--amber-50);font-size:13px;display:flex;gap:6px;align-items:flex-start}
+.report-pitch svg{flex:none;margin-top:2px;color:var(--amber)}
+.print-only{display:none}
+@media print{
+  body *{visibility:hidden}
+  .site-report,.site-report *{visibility:visible}
+  .site-report{position:absolute;left:0;top:0;width:100%;border:0}
+  .site-report .no-print{display:none!important}
+  .site-report .print-only{display:block}
+}
