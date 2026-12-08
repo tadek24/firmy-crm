@@ -9,6 +9,7 @@ export async function GET(_request: Request, context: Context) {
   catch (error) { return errorResponse(error); }
 }
 export async function POST(request: Request, context: Context) {
-  try { await requireUser(); checkLocalMutation(request); return Response.json({ checks: await runQuickChecks((await context.params).id) }); }
+  try { await requireUser(); checkLocalMutation(request); const body = await request.json().catch(() => ({})) as { only?: string };
+    return Response.json({ checks: await runQuickChecks((await context.params).id, body?.only === 'website') }); }
   catch (error) { return errorResponse(error); }
 }
