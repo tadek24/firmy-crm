@@ -6,7 +6,7 @@ import path from 'node:path';
 import { closeTestDatabase, query } from '../lib/database';
 import { upsertRegistry } from '../lib/store';
 import { normalizeCeidg } from '../lib/registries';
-import { aiConfigured, aiStatus, performAnalysis, readGeminiReport, requestAnalysis } from '../lib/ai-analysis';
+import { aiConfigured, aiStatus, geminiModels, performAnalysis, readGeminiReport, requestAnalysis } from '../lib/ai-analysis';
 
 const url='https://firma.example/';
 const raw={summary:'Hipotezy usług WWW',website:{url,identity:'potwierdzona',evidence:'NIP w treści',findings:[{statement:'Oferta usług',sourceUrl:url}],improvements:[]},marketplaces:[{channel:'Allegro',country:'Polska',potential:'wysoki',reason:'Wymaga sprawdzenia',offer:'Integracja',requirements:[],sourceUrl:'https://invented.example/'}],questions:[],limitations:[]};
@@ -42,7 +42,7 @@ test('Gemini requires free-tier confirmation, throttles shared requests and neve
     const rerun=await requestAnalysis(company.id,true);
     globalThis.fetch=async()=>{calls++; return Response.json({secret:'never expose this'}, {status:429});};
     await performAnalysis(company.id,rerun.task.taskId);
-    assert.equal(calls,2); assert.equal((await aiStatus(company.id))?.state,'failed'); assert.match((await aiStatus(company.id))?.error || '',/płatne API/);
+    assert.equal(calls,1+geminiModels().length); assert.equal((await aiStatus(company.id))?.state,'failed'); assert.match((await aiStatus(company.id))?.error || '',/płatne API/);
     assert.ok(!(await aiStatus(company.id))?.error?.includes('never expose'));
   } finally {
     globalThis.fetch=originalFetch; await closeTestDatabase();
