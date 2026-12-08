@@ -5,6 +5,7 @@ import type { Company, LeadStatus } from '@/lib/types';
 import { canCall } from '@/lib/team';
 import { AnalysisDetail } from './lead-analysis';
 import { AiAnalysis } from './ai-analysis';
+import { FollowUpCard, QuickChecks } from './sales-tools';
 
 const statuses: LeadStatus[] = ['Nowy', 'Do sprawdzenia', 'Do kontaktu', 'Kontakt wykonany', 'Zainteresowany', 'Oferta wysłana', 'Negocjacje', 'Klient', 'Nie zainteresowany', 'Nie kontaktować'];
 type Props = { company: Company; person: string; people: string[]; admin: boolean; busy: boolean; launchToken?: number; onClose: () => void; onUpdate: (patch: Partial<Company>) => Promise<Company> };
@@ -52,6 +53,8 @@ export function CompanyDetail({ company, person, people, admin, busy, launchToke
     <dl>{[['NIP', company.nip], ['REGON', company.regon], ['KRS', company.krs], ['Data rozpoczęcia', company.startedAt ? new Date(company.startedAt).toLocaleDateString('pl-PL') : undefined], ['Miasto', company.city], ['Stan w rejestrze', company.registryStatus], ['PKD', company.pkdMain], ['Wersja PKD', company.pkdYear], ['Telefon', company.phone], ['E-mail', company.email]].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value || '—'}</dd></div>)}</dl>
     {company.pkdName && <p className="muted small">{company.pkdName}</p>}
     <div className="contact-links">{company.phone && (canCall(company,person) ? <a href={`tel:${company.phone.replace(/[^+\d]/g, '')}`}>Zadzwoń <ArrowUpRight size={14}/></a> : <span className="muted small">Telefon dostępny po zapisaniu przypisania do osoby połączonej z Twoim kontem.</span>)}{company.website && <a href={company.website} target="_blank" rel="noreferrer">Strona WWW <ArrowUpRight size={14}/></a>}</div>
+    <FollowUpCard companyId={company.id}/>
+    <QuickChecks companyId={company.id}/>
     <AiAnalysis companyId={company.id} launchToken={launchToken}/>
     <AnalysisDetail company={company}/>
     <p className="muted small">Pobrano: {company.syncedAt ? new Date(company.syncedAt).toLocaleString('pl-PL') : '—'}</p>
