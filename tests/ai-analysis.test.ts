@@ -6,7 +6,7 @@ import path from 'node:path';
 import { closeTestDatabase } from '../lib/database';
 import { upsertRegistry, updateCrm, getCompany } from '../lib/store';
 import { normalizeCeidg } from '../lib/registries';
-import { aiProvider, aiStatus, aiUsage, performAnalysis, publicProfile, publicUrl, readGeminiReport, requestAnalysis } from '../lib/ai-analysis';
+import { extractJson, geminiBodies, aiProvider, aiStatus, aiUsage, performAnalysis, publicProfile, publicUrl, readGeminiReport, requestAnalysis } from '../lib/ai-analysis';
 
 const site = 'https://firma.example/';
 const report = {
@@ -45,8 +45,8 @@ test('Agent budget reservation, repeated clicks, saved reports, privacy, failure
     for (const privateValue of ['Prywatne ustalenia','Basia','Pilne','private@example.com','123456789','test-only-not-a-real-key']) assert.ok(!serialized.includes(privateValue));
     globalThis.fetch=async (url,options) => {
       calls++; assert.match(String(url),/^https:\/\/generativelanguage\.googleapis\.com\/v1beta\/models\/gemini-3\.8-flash:generateContent$/);
-      const body=JSON.parse(String(options?.body)); assert.equal(body.store,false); assert.equal(body.contents[0].parts[0].text,serialized);
-      assert.ok(body.generationConfig.responseFormat.text.schema.required.includes('verification')); assert.ok(body.generationConfig.responseFormat.text.schema.required.includes('potential'));
+      const body=JSON.parse(String(options?.body)); assert.equal(body.store,undefined); assert.equal(body.contents[0].parts[0].text,serialized);
+      assert.equal(body.generationConfig.responseMimeType,'application/json'); assert.ok(body.generationConfig.responseJsonSchema.required.includes('verification')); assert.ok(body.generationConfig.responseJsonSchema.required.includes('potential'));
       assert.deepEqual(body.tools,[{url_context:{}}]);
       return Response.json(gemini());
     };
@@ -69,4 +69,17 @@ test('Agent is disabled without a free-tier key and can be switched off explicit
   process.env.GEMINI_API_KEY='k'; process.env.CRM_GEMINI_FREE_TIER_CONFIRMED='true'; process.env.CRM_AI_ENABLED='false';
   try { await assert.rejects(requestAnalysis('x'),/GEMINI_API_KEY/); }
   finally { for (const key of ['GEMINI_API_KEY','CRM_GEMINI_FREE_TIER_CONFIRMED','CRM_AI_ENABLED']) delete process.env[key]; }
+});
+
+test('Agent falls back to simpler Gemini requests and reads JSON wrapped in a code block', () => {
+  const bodies=geminiBodies({website:site} as never);
+  assert.equal(bodies.length,3);
+  assert.ok(bodies[0].generationConfig.responseJsonSchema);
+  assert.equal(bodies[1].generationConfig.responseMimeType,'application/json'); assert.ok(!('responseJsonSchema' in bodies[1].generationConfig));
+  assert.ok(!('responseMimeType' in bodies[2].generationConfig)); assert.match(bodies[2].systemInstruction.parts[0].text,/WYŁĄCZNIE jednym obiektem JSON/);
+  assert.ok(bodies.every(b => !('store' in b) && JSON.stringify(b.tools)==='[{"url_context":{}}]'));
+  assert.equal(extractJson('Oto raport:\n```json\n{"a":1}\n```'),'{"a":1}');
+  assert.throws(() => extractJson('brak danych'));
+  const wrapped=gemini(report); wrapped.candidates[0].content.parts[0].text='```json\n'+JSON.stringify(report)+'\n```';
+  assert.equal(readGeminiReport(wrapped,site).summary,report.summary);
 });
