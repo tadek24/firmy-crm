@@ -48,6 +48,7 @@ export type Company = {
   crmRevision?: string;
   crmUpdatedAt?: string;
   aiState?: 'queued' | 'running' | 'completed' | 'failed';
+  webState?: 'działa' | 'błąd' | 'brak strony';
   tags: string[];
   online: string[];
   lastContact?: string;
