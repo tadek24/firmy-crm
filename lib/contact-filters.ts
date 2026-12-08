@@ -4,6 +4,7 @@ export const contactFilters = [
   { value: 'email', label: 'Ma e-mail' },
   { value: 'phone', label: 'Ma telefon' },
   { value: 'website', label: 'Ma stronę WWW' },
+  { value: 'nowebsite', label: 'Bez strony WWW (szansa sprzedażowa)' },
   { value: 'any', label: 'Ma e-mail, telefon lub WWW' },
   { value: 'none', label: 'Brak e-maila, telefonu i WWW' },
 ] as const;
