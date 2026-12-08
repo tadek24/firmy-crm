@@ -33,3 +33,44 @@
 .sales-quick button.active{border-color:var(--accent);color:var(--accent);background:var(--accent-50)}
 .sales-form{display:grid;grid-template-columns:150px 1fr;gap:8px;margin-bottom:10px}
 @media (max-width:900px){.sales-board{grid-template-columns:1fr;margin:14px 14px 0}.sales-form{grid-template-columns:1fr}.funnel-row{grid-template-columns:110px 1fr 44px}}
+
+/* Website status: compact pill in the company list and a card at the top of the company details. */
+.web-badge{display:inline-flex;align-items:center;gap:6px;max-width:100%;padding:3px 10px 3px 8px;border-radius:999px;border:1px solid transparent;font-size:12px;font-weight:600;line-height:1.5;white-space:nowrap;text-decoration:none;transition:transform .15s ease,box-shadow .15s ease}
+a.web-badge:hover{transform:translateY(-1px);box-shadow:0 2px 6px rgba(15,23,42,.08);text-decoration:none}
+.web-dot{width:7px;height:7px;border-radius:50%;background:currentColor;flex:none;box-shadow:0 0 0 3px color-mix(in srgb,currentColor 18%,transparent)}
+.web-badge-domain{font-weight:500;opacity:.8;overflow:hidden;text-overflow:ellipsis;max-width:150px}
+.web-badge.ok{background:var(--green-50);color:var(--green);border-color:#bbf7d0}
+.web-badge.has{background:var(--blue-50);color:var(--blue);border-color:#c7d7fe}
+.web-badge.down{background:var(--red-50);color:var(--red);border-color:#fecaca}
+.web-badge.none{background:var(--amber-50);color:var(--amber);border-color:#fde68a}
+.table-contacts .web-badge{margin-bottom:4px}
+
+.web-hero{display:flex;gap:14px;align-items:flex-start;margin:12px 0 14px;padding:14px 16px;border-radius:var(--radius);border:1px solid var(--line);background:linear-gradient(135deg,var(--paper),#f8fafc)}
+.web-hero-icon{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;flex:none;background:#f1f5f9;color:var(--ink-2)}
+.web-hero-body{min-width:0;display:grid;gap:4px}
+.web-hero-body strong{font-size:15.5px;line-height:1.3}
+.web-hero-body p{margin:0;font-size:13px;line-height:1.55;color:var(--ink-2)}
+.web-hero-kicker{font-size:10.5px;letter-spacing:.12em;font-weight:700;opacity:.75}
+.web-hero-link{display:inline-flex;align-items:center;gap:4px;font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.web-hero-facts{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.web-hero-facts span{display:inline-flex;align-items:center;gap:5px;padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:600}
+.web-hero-facts .good{background:var(--green-50);color:var(--green)}
+.web-hero-facts .bad{background:var(--red-50);color:var(--red)}
+.web-hero-tip{display:flex;gap:6px;align-items:flex-start;margin-top:4px!important;padding:8px 10px;border-radius:var(--radius-sm);background:rgba(255,255,255,.7);color:var(--ink)!important;font-weight:500}
+.web-hero-tip svg{flex:none;margin-top:2px;color:var(--amber)}
+.web-hero.ok{background:linear-gradient(135deg,var(--green-50),#fff);border-color:#bbf7d0}
+.web-hero.ok .web-hero-icon{background:#dcfce7;color:var(--green)}
+.web-hero.ok .web-hero-kicker{color:var(--green)}
+.web-hero.has,.web-hero.checking{background:linear-gradient(135deg,var(--blue-50),#fff);border-color:#c7d7fe}
+.web-hero.has .web-hero-icon,.web-hero.checking .web-hero-icon{background:#dbe6ff;color:var(--blue)}
+.web-hero.has .web-hero-kicker,.web-hero.checking .web-hero-kicker{color:var(--blue)}
+.web-hero.down{background:linear-gradient(135deg,var(--red-50),#fff);border-color:#fecaca}
+.web-hero.down .web-hero-icon{background:#fee2e2;color:var(--red)}
+.web-hero.down .web-hero-kicker{color:var(--red)}
+.web-hero.none{background:linear-gradient(135deg,var(--amber-50),#fff);border-color:#fde68a}
+.web-hero.none .web-hero-icon{background:#fef3c7;color:var(--amber)}
+.web-hero.none .web-hero-kicker{color:var(--amber)}
+
+.verify-empty{padding:12px 14px;border-radius:var(--radius-sm);background:#f8fafc;border:1px dashed var(--line);display:grid;gap:6px}
+.verify-empty p{margin:0;font-size:13px;line-height:1.55;color:var(--ink-2)}
+.verify-tip{color:var(--amber)!important;font-weight:600}
