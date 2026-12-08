@@ -123,7 +123,7 @@ export const potentialInstructions = `${common}
 Firma NIE ma strony. Przygotuj RAPORT POTENCJAŁU: ile ruchu i zapytań mogłaby zdobyć prosta strona z lokalnym SEO i wizytówką Google po 6–12 miesiącach.
 Wszystkie liczby to orientacyjne szacunki, a nie dane z wyszukiwarki: opieraj je na branży (PKD), wielkości miejscowości i typowych wartościach rynkowych; bądź raczej ostrożny niż optymistyczny. Podawaj przedziały.
 traffic.keywords: do 6 fraz, które wpisują klienci (np. „[usługa] [miasto]”), monthly jako przedział tekstowy np. „50–150”. visitsLow/visitsHigh: wizyty na stronie miesięcznie. leadsLow/leadsHigh: zapytania miesięcznie (zwykle 2–5% wizyt). assumptions: do 5 założeń.
-summary: 3–4 zdania. score: 0–100 potencjał zysku z własnej strony. strengths: do 5 argumentów za stroną. issues: do 5 ryzyk lub ograniczeń (np. mała miejscowość, branża bez wyszukań). recommendations: do 5 usług z uzasadnieniem. pitch: 1–2 zdania na otwarcie rozmowy.`;
+summary: 3–4 zdania. score: 0–100 potencjał zysku z własnej strony. strengths: do 5 argumentów za stroną. issues: do 5 ryzyk lub ograniczeń (np. mała miejscowość, branża bez wyszukiwań). recommendations: do 5 usług z uzasadnieniem. pitch: 1–2 zdania na otwarcie rozmowy.`;
 
 export function reportBodies(company: Company, collected: { facts: SiteFacts; text: string } | null) {
   const site = Boolean(collected);
