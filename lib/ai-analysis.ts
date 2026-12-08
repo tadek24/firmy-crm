@@ -152,17 +152,33 @@ export function geminiBodies(profile: ReturnType<typeof publicProfile>) {
     {...withHint,generationConfig:{maxOutputTokens:8000}},
   ];
 }
+// Free-tier models are sometimes overloaded (HTTP 503) or hit a per-model limit (429).
+// The agent retries the same model once, then moves to the free fallback models.
+export function geminiModels() {
+  const fallbacks=(process.env.GEMINI_FALLBACK_MODELS ?? 'gemini-flash-latest,gemini-flash-lite-latest').split(',').map(v=>v.trim()).filter(Boolean);
+  return [...new Set([GEMINI_MODEL,...fallbacks])].slice(0,5);
+  }
+const TRANSIENT=[500,502,503,504];
+const pause=(ms:number)=>new Promise(resolve=>setTimeout(resolve,ms));
 async function performGeminiAnalysis(company: Company) {
   const profile=publicProfile(company);
-  let lastStatus=0; let lastMessage='';
-  for(const body of geminiBodies(profile)) {
-    const response=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(GEMINI_MODEL)}:generateContent`,{method:'POST',headers:{'x-goog-api-key':process.env.GEMINI_API_KEY!.trim(),'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(120000),redirect:'error',cache:'no-store'});
-    if(response.ok) return readGeminiReport(await response.json(),profile.website);
-    const error=await response.json().catch(()=>({}));
-    lastStatus=response.status; lastMessage=String(error?.error?.message || '');
-    if(response.status!==400) break;
+  const delay=Math.max(0,Math.min(30000,Number(process.env.GEMINI_RETRY_DELAY_MS ?? 4000) || 0));
+  const statuses: number[]=[]; let lastStatus=0; let lastMessage='';
+  for(const model of geminiModels()) {
+    let retried=false;
+    for(let i=0;i<geminiBodies(profile).length;i++) {
+      const body=geminiBodies(profile)[i];
+      const response=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,{method:'POST',headers:{'x-goog-api-key':process.env.GEMINI_API_KEY!.trim(),'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(120000),redirect:'error',cache:'no-store'});
+      if(response.ok) return {...readGeminiReport(await response.json(),profile.website),model};
+      const error=await response.json().catch(()=>({}));
+      lastStatus=response.status; lastMessage=String(error?.error?.message || ''); statuses.push(response.status);
+      if([401,403].includes(response.status)) throw new Error('Gemini odrzuciło klucz API lub uprawnienia projektu. Sprawdź GEMINI_API_KEY w Vercel i projekt w AI Studio.');
+      if(response.status===400) continue;
+      if(TRANSIENT.includes(response.status) && !retried) { retried=true; await pause(delay); i--; continue; }
+      break; // 404, 429 or still overloaded: try the next free model
+    }
   }
-  if([401,403].includes(lastStatus)) throw new Error('Gemini odrzuciło klucz API lub uprawnienia projektu. Sprawdź GEMINI_API_KEY w Vercel i projekt w AI Studio.');
+  if(statuses.some(v=>TRANSIENT.includes(v)) && statuses.every(v=>TRANSIENT.includes(v) || v===404 || v===429)) throw new Error('Serwery Gemini są teraz przeciążone (to po stronie Google, nie aplikacji). Agent próbował kilku darmowych modeli. Spróbuj ponownie za kilka minut.');
   if(lastStatus===429) throw new Error('Wyczerpano darmowy limit Gemini (minutowy lub dzienny). Spróbuj później — CRM nie przełącza się na płatne API.');
   if(lastStatus===404) throw new Error(`Model ${GEMINI_MODEL} nie jest dostępny dla tego klucza. Ustaw w Vercel zmienną GEMINI_MODEL na model z listy w Ustawieniach agenta AI.`);
   const hint=lastMessage.replace(/\s+/g,' ').slice(0,160).replace(/AIza[\w-]+/g,'');
